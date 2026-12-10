@@ -1,0 +1,42 @@
+name: Update NVD sources
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-nvd-sources
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate nvd_sources.json
+        run: python3 nvd_sources.py -o nvd_sources.json
+
+      - name: Commit and push if changed
+        run: |
+          if git diff --quiet -- nvd_sources.json && [ -z "$(git ls-files --others --exclude-standard -- nvd_sources.json)" ]; then
+            echo "No changes to nvd_sources.json; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nvd_sources.json
+          git commit -m "chore: update nvd_sources.json ($(date -u +%F))"
+          git push
